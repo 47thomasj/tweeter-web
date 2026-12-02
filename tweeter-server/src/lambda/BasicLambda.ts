@@ -7,9 +7,7 @@ import { ClientError } from "../services/ClientError";
 
 const daoFactory: DaoFactory = new AwsDaoFactory();
 
-type ServiceConstructor<TService> = new (
-  daoFactory: DaoFactory,
-) => TService;
+type ServiceConstructor<TService> = new (daoFactory: DaoFactory) => TService;
 
 export async function handle<
   TService,

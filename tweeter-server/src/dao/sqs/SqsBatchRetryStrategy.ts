@@ -5,12 +5,8 @@ import type {
 } from "@aws-sdk/client-sqs";
 import type { RetryStrategy } from "../../utils/performWithRetry";
 
-export class SqsBatchRetryStrategy
-  implements RetryStrategy<SendMessageBatchCommandOutput>
-{
-  public constructor(
-    private pendingEntries: SendMessageBatchRequestEntry[],
-  ) {}
+export class SqsBatchRetryStrategy implements RetryStrategy<SendMessageBatchCommandOutput> {
+  public constructor(private pendingEntries: SendMessageBatchRequestEntry[]) {}
 
   public get entries(): SendMessageBatchRequestEntry[] {
     return this.pendingEntries;

@@ -1,26 +1,24 @@
 // Partially written by AI.
 import type { SQSBatchResponse, SQSEvent } from "aws-lambda";
-import type { StatusDto } from "tweeter-shared";
-import { AwsDaoFactory } from "../../dao/AwsDaoFactory";
+import type { StatusDto, TweeterResponse } from "tweeter-shared";
+import { handle } from "../BasicLambda";
 import { StatusService } from "../../services/StatusService";
 
-const statusService = new StatusService(new AwsDaoFactory());
+type PostUpdateFeedMessagesResponse = TweeterResponse & SQSBatchResponse;
 
-export async function handler(event: SQSEvent): Promise<SQSBatchResponse> {
-  const batchItemFailures: SQSBatchResponse["batchItemFailures"] = [];
-
-  for (const record of event.Records) {
-    try {
+export function handler(
+  event: SQSEvent,
+): Promise<PostUpdateFeedMessagesResponse> {
+  return handle<
+    StatusService,
+    SQSBatchResponse,
+    PostUpdateFeedMessagesResponse
+  >(StatusService, async (statusService) => {
+    for (const record of event.Records) {
       const status = JSON.parse(record.body) as StatusDto;
       await statusService.postUpdateFeedMessages(status);
-    } catch (error) {
-      console.error(
-        `Could not create update feed messages for SQS record '${record.messageId}'`,
-        error,
-      );
-      batchItemFailures.push({ itemIdentifier: record.messageId });
     }
-  }
 
-  return { batchItemFailures };
+    return { batchItemFailures: [] };
+  });
 }

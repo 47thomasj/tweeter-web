@@ -1,6 +1,5 @@
 // Partially written by AI.
 import type { StatusDto } from "tweeter-shared";
+import type { Dao } from "./Dao";
 
-export interface PostStatusQueueDao {
-  putItem(status: StatusDto): Promise<void>;
-}
+export interface PostStatusQueueDao extends Dao<StatusDto, []> {}

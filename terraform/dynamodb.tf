@@ -75,7 +75,7 @@ resource "aws_dynamodb_table" "feed" {
   hash_key       = "feed_user_alias"
   range_key      = "sort_key"
   read_capacity  = 3
-  write_capacity = 3
+  write_capacity = 100
 
   attribute {
     name = "feed_user_alias"

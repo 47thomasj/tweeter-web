@@ -4,7 +4,7 @@ import type {
   PagedStatusItemRequest,
   PagedStatusItemResponse,
 } from "tweeter-shared";
-import { StatusService } from "../../services/StatusService";
+import { FeedService } from "../../services/FeedService";
 import { handle } from "../BasicLambda";
 
 /**
@@ -13,8 +13,8 @@ import { handle } from "../BasicLambda";
 export function handler(
   request: PagedStatusItemRequest,
 ): Promise<PagedStatusItemResponse> {
-  return handle(StatusService, async (statusService) => {
-    const [items, hasMore] = await statusService.loadMoreFeedItems(
+  return handle(FeedService, async (feedService) => {
+    const [items, hasMore] = await feedService.loadMoreFeedItems(
       request.token,
       request.userAlias,
       request.pageSize,

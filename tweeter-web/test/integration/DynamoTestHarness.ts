@@ -344,6 +344,22 @@ export class DynamoTestHarness {
     });
   }
 
+  public async waitForFeedReference(
+    feedUserAlias: string,
+    statusUserAlias: string,
+    timestamp: number,
+  ): Promise<void> {
+    await this.waitFor(
+      async () =>
+        (await this.getFeedReference(
+          feedUserAlias,
+          statusUserAlias,
+          timestamp,
+        )) !== undefined,
+      `feed reference '${feedUserAlias}' -> '${statusUserAlias}:${timestamp}'`,
+    );
+  }
+
   public feedSortKey(statusUserAlias: string, timestamp: number): string {
     return `${timestamp.toString().padStart(16, "0")}#${statusUserAlias}`;
   }
@@ -509,7 +525,7 @@ export class DynamoTestHarness {
     condition: () => Promise<boolean>,
     description: string,
   ): Promise<void> {
-    const delays = [50, 100, 200, 400, 800, 1_600];
+    const delays = [50, 100, 200, 400, 800, 1_600, 3_200, 6_400];
     for (const delay of delays) {
       if (await condition()) {
         return;

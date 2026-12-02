@@ -60,7 +60,10 @@ data "aws_iam_policy_document" "lambda_sqs_access" {
       "sqs:ReceiveMessage",
     ]
 
-    resources = [aws_sqs_queue.post_status.arn]
+    resources = [
+      aws_sqs_queue.post_status.arn,
+      aws_sqs_queue.update_feed.arn,
+    ]
   }
 }
 

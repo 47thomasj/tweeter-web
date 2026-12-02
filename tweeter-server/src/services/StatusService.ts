@@ -7,7 +7,6 @@ import {
   requireStatusDto,
 } from "./RequestValidation";
 import type { DaoFactory } from "../dao/DaoFactory";
-import type { FeedDao } from "../dao/FeedDao";
 import type { PostStatusQueueDao } from "../dao/PostStatusQueueDao";
 import type { StatusDao } from "../dao/StatusDao";
 import type { UpdateFeedQueueDao } from "../dao/UpdateFeedQueueDao";
@@ -19,7 +18,6 @@ import { ClientError } from "./ClientError";
 
 export class StatusService implements Service {
   private readonly followDao: FollowDao;
-  private readonly feedDao: FeedDao;
   private readonly postStatusQueueDao: PostStatusQueueDao;
   private readonly statusDao: StatusDao;
   private readonly sessionService: SessionService;
@@ -28,53 +26,11 @@ export class StatusService implements Service {
 
   public constructor(daoFactory: DaoFactory) {
     this.followDao = daoFactory.getFollowDao();
-    this.feedDao = daoFactory.getFeedDao();
     this.postStatusQueueDao = daoFactory.getPostStatusQueueDao();
     this.statusDao = daoFactory.getStatusDao();
     this.sessionService = new SessionService(daoFactory);
     this.updateFeedQueueDao = daoFactory.getUpdateFeedQueueDao();
     this.userDao = daoFactory.getUserDao();
-  }
-
-  public async loadMoreFeedItems(
-    token: string,
-    userAlias: string,
-    pageSize: number,
-    lastItem: StatusDto | null,
-  ): Promise<[StatusDto[], boolean]> {
-    await this.sessionService.validateSession(token);
-    this.validatePageRequest(userAlias, pageSize, lastItem);
-
-    const page = await this.feedDao.getPageOfFeedItems(
-      userAlias,
-      pageSize,
-      lastItem === null
-        ? undefined
-        : {
-            statusUserAlias: lastItem.user.alias,
-            timestamp: lastItem.timestamp,
-          },
-    );
-    const statuses = await this.statusDao.getBatchStatuses(
-      page.items.map((item) => ({
-        userAlias: item.statusUserAlias,
-        timestamp: item.timestamp,
-      })),
-    );
-
-    return [
-      page.items.map((item, index) => {
-        const status = statuses[index];
-        if (status === undefined) {
-          throw new Error(
-            `Status '${item.statusUserAlias}:${item.timestamp}' referenced by a feed was not found`,
-          );
-        }
-
-        return status;
-      }),
-      page.hasMore,
-    ];
   }
 
   public async loadMoreStoryItems(

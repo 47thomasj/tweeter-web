@@ -95,6 +95,12 @@ locals {
       handler       = "PostUpdateFeedMessagesLambda.handler"
       timeout       = 60
     }
+    update_feeds = {
+      function_name = "tweeter-update-feeds"
+      source_file   = "status/UpdateFeedsLambda.js"
+      handler       = "UpdateFeedsLambda.handler"
+      timeout       = 10
+    }
   }
 
   all_lambda_definitions = merge(

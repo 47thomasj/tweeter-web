@@ -564,6 +564,11 @@ describe("ServerFacade.postStatus", () => {
     expect(storyItems.map((item) => item.dto)).toContainEqual(status);
 
     for (const follower of followerUsers) {
+      await harness.waitForFeedReference(
+        follower.alias,
+        primaryUser.alias,
+        status.timestamp,
+      );
       expect(
         await harness.getFeedReference(
           follower.alias,
@@ -715,6 +720,18 @@ describe("ServerFacade.postStatus", () => {
       status: secondStatus,
     });
 
+    await Promise.all([
+      harness.waitForFeedReference(
+        feedOwner.alias,
+        primaryUser.alias,
+        timestamp,
+      ),
+      harness.waitForFeedReference(
+        feedOwner.alias,
+        secondAuthor.alias,
+        timestamp,
+      ),
+    ]);
     expect(
       await harness.getFeedReference(
         feedOwner.alias,

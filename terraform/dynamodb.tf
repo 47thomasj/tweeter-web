@@ -74,7 +74,7 @@ resource "aws_dynamodb_table" "feed" {
   billing_mode   = "PROVISIONED"
   hash_key       = "feed_user_alias"
   range_key      = "sort_key"
-  read_capacity  = 3
+  read_capacity  = 100
   write_capacity = 100
 
   attribute {

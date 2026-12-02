@@ -1,11 +1,11 @@
 // Partially written by AI.
 
 import type { TweeterResponse } from "tweeter-shared";
+import { AwsDaoFactory } from "../dao/AwsDaoFactory";
 import type { DaoFactory } from "../dao/DaoFactory";
-import { DynamoDaoFactory } from "../dao/dynamo/DynamoDaoFactory";
 import { ClientError } from "../services/ClientError";
 
-const daoFactory: DaoFactory = new DynamoDaoFactory();
+const daoFactory: DaoFactory = new AwsDaoFactory();
 
 type ServiceConstructor<TService> = new (
   daoFactory: DaoFactory,

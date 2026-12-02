@@ -41,3 +41,31 @@ resource "aws_iam_role_policy" "lambda_s3_image_access" {
   role   = aws_iam_role.lambda_execution.id
   policy = data.aws_iam_policy_document.lambda_s3_image_access.json
 }
+
+data "aws_iam_policy_document" "lambda_sqs_access" {
+  statement {
+    actions = ["sqs:SendMessage"]
+
+    resources = [
+      aws_sqs_queue.post_status.arn,
+      aws_sqs_queue.update_feed.arn,
+    ]
+  }
+
+  statement {
+    actions = [
+      "sqs:ChangeMessageVisibility",
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:ReceiveMessage",
+    ]
+
+    resources = [aws_sqs_queue.post_status.arn]
+  }
+}
+
+resource "aws_iam_role_policy" "lambda_sqs_access" {
+  name   = "tweeter-lambda-sqs-access"
+  role   = aws_iam_role.lambda_execution.id
+  policy = data.aws_iam_policy_document.lambda_sqs_access.json
+}

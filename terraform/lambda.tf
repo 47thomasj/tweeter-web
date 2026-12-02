@@ -87,12 +87,26 @@ locals {
       route         = "follow"
     }
   }
+
+  worker_lambda_definitions = {
+    post_update_feed_messages = {
+      function_name = "tweeter-post-update-feed-messages"
+      source_file   = "status/PostUpdateFeedMessagesLambda.js"
+      handler       = "PostUpdateFeedMessagesLambda.handler"
+      timeout       = 60
+    }
+  }
+
+  all_lambda_definitions = merge(
+    local.lambda_definitions,
+    local.worker_lambda_definitions,
+  )
 }
 
 # Each build output is bundled with its dependencies before being zipped.
 
 data "archive_file" "lambda" {
-  for_each = local.lambda_definitions
+  for_each = local.all_lambda_definitions
 
   type        = "zip"
   source_file = "${path.module}/../tweeter-server/dist/lambda/${each.value.source_file}"
@@ -100,20 +114,28 @@ data "archive_file" "lambda" {
 }
 
 resource "aws_lambda_function" "lambda" {
-  for_each = local.lambda_definitions
+  for_each = local.all_lambda_definitions
 
   function_name = each.value.function_name
   role          = aws_iam_role.lambda_execution.arn
   runtime       = "nodejs22.x"
   handler       = each.value.handler
-  timeout       = 10
+  timeout       = try(each.value.timeout, 10)
   memory_size   = 256
 
   filename         = data.archive_file.lambda[each.key].output_path
   source_code_hash = data.archive_file.lambda[each.key].output_base64sha256
 
+  environment {
+    variables = {
+      POST_STATUS_QUEUE_URL = aws_sqs_queue.post_status.url
+      UPDATE_FEED_QUEUE_URL = aws_sqs_queue.update_feed.url
+    }
+  }
+
   depends_on = [
     aws_iam_role_policy.lambda_s3_image_access,
+    aws_iam_role_policy.lambda_sqs_access,
     aws_iam_role_policy_attachment.lambda_logging,
   ]
 }

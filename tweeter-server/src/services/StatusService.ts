@@ -8,7 +8,9 @@ import {
 } from "./RequestValidation";
 import type { DaoFactory } from "../dao/DaoFactory";
 import type { FeedDao } from "../dao/FeedDao";
+import type { PostStatusQueueDao } from "../dao/PostStatusQueueDao";
 import type { StatusDao } from "../dao/StatusDao";
+import type { UpdateFeedQueueDao } from "../dao/UpdateFeedQueueDao";
 import { Service } from "./Service";
 import { SessionService } from "./SessionService";
 import type { FollowDao } from "../dao/FollowDao";
@@ -18,15 +20,19 @@ import { ClientError } from "./ClientError";
 export class StatusService implements Service {
   private readonly followDao: FollowDao;
   private readonly feedDao: FeedDao;
+  private readonly postStatusQueueDao: PostStatusQueueDao;
   private readonly statusDao: StatusDao;
   private readonly sessionService: SessionService;
+  private readonly updateFeedQueueDao: UpdateFeedQueueDao;
   private readonly userDao: UserDao;
 
   public constructor(daoFactory: DaoFactory) {
     this.followDao = daoFactory.getFollowDao();
     this.feedDao = daoFactory.getFeedDao();
+    this.postStatusQueueDao = daoFactory.getPostStatusQueueDao();
     this.statusDao = daoFactory.getStatusDao();
     this.sessionService = new SessionService(daoFactory);
+    this.updateFeedQueueDao = daoFactory.getUpdateFeedQueueDao();
     this.userDao = daoFactory.getUserDao();
   }
 
@@ -113,9 +119,14 @@ export class StatusService implements Service {
     }
 
     await this.statusDao.putItem({ ...newStatus, user: storedUser });
+    await this.postStatusQueueDao.putItem(newStatus);
+  }
 
+  public async postUpdateFeedMessages(newStatus: StatusDto): Promise<void> {
+    requireStatusDto(newStatus);
+    const postingUserAlias = newStatus.user.alias;
     const followersOfUser = await this.getAllFollowers(postingUserAlias);
-    await this.feedDao.putBatchFeedItems(
+    await this.updateFeedQueueDao.putBatchItems(
       followersOfUser.map((followerAlias) => ({
         feedUserAlias: followerAlias,
         statusUserAlias: postingUserAlias,
@@ -131,7 +142,7 @@ export class StatusService implements Service {
     while (true) {
       const page = await this.followDao.getPageOfFollowers(
         userAlias,
-        10,
+        100,
         lastFollower,
       );
 

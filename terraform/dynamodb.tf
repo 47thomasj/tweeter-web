@@ -18,7 +18,7 @@ resource "aws_dynamodb_table" "follows" {
   billing_mode   = "PROVISIONED"
   hash_key       = "follower_handle"
   range_key      = "followee_handle"
-  read_capacity  = 100
+  read_capacity  = 3
   write_capacity = 3
 
   attribute {
@@ -33,7 +33,7 @@ resource "aws_dynamodb_table" "follows" {
 
   global_secondary_index {
     name           = "follows_index"
-    read_capacity  = 100
+    read_capacity  = 3
     write_capacity = 3
 
     key_schema {
@@ -74,8 +74,8 @@ resource "aws_dynamodb_table" "feed" {
   billing_mode   = "PROVISIONED"
   hash_key       = "feed_user_alias"
   range_key      = "sort_key"
-  read_capacity  = 100
-  write_capacity = 100
+  read_capacity  = 3
+  write_capacity = 3
 
   attribute {
     name = "feed_user_alias"

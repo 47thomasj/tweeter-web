@@ -13,7 +13,10 @@ description: |
   input.pageSize relationships. Batch-read the corresponding users while
   preserving relationship order. Fail if a relationship references a missing
   or malformed user. Return the public users and whether another relationship
-  exists after this page.
+  exists after this page. The user will never have an empty followers list, so
+  this will always return at least one user.
+
+  Assume the user has between 3 and 100 followers.
 input:
   token: runtime-session-token
   userAlias: "@example"

@@ -13,7 +13,10 @@ description: |
   distinct. Return at most input.pageSize references. Batch-read their statuses
   from the statuses table and preserve feed-reference order. Fail if any
   reference points to a missing or malformed status. Return the statuses and
-  whether another feed reference remains after this page.
+  whether another feed reference remains after this page. The user will never
+  have an empty feed, so this will always return at least one status.
+
+  Assume the user has between 3 and 100 feed references.
 input:
   token: runtime-session-token
   userAlias: "@example"
@@ -78,7 +81,7 @@ output_schema:
           minimum: 0
         endPosition:
           type: integer
-          minimum: 0
+          minimum: 10
         type:
           type: string
           enum:

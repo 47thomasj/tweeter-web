@@ -11,6 +11,8 @@ description: |
   pages, and return that exact non-negative count. Reject malformed input before
   reading relationships and surface a database failure if the count cannot be
   completed.
+
+  Assume the user has between 3 and 100 followees.
 input:
   token: runtime-session-token
   user:
@@ -33,4 +35,4 @@ output_schema:
       type: "null"
     followeeCount:
       type: integer
-      minimum: 0
+      minimum: 1

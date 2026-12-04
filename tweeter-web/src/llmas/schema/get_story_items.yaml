@@ -13,7 +13,10 @@ description: |
   another persisted status remains. Reject blank posts, malformed users,
   non-positive or non-integral timestamps, empty segment lists, invalid segment
   types, and segment positions outside the post. Surface malformed stored
-  records and database failures rather than returning partial data.
+  records and database failures rather than returning partial data. The user will
+  never have an empty story, so this will always return at least one status.
+
+  Assume the user has between 3 and 100 story items.
 input:
   token: runtime-session-token
   userAlias: "@example"
@@ -78,7 +81,7 @@ output_schema:
           minimum: 0
         endPosition:
           type: integer
-          minimum: 0
+          minimum: 10
         type:
           type: string
           enum:

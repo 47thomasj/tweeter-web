@@ -32,7 +32,7 @@ export abstract class DynamoDao<T, KeyArgs extends unknown[]> implements Dao<
 > {
   private static readonly maxBatchSize = 100;
   private static readonly maxBatchWriteSize = 25;
-  private static readonly maxBatchAttempts = 5;
+  private static readonly maxBatchAttempts = 8;
 
   protected readonly tableName: string;
   protected readonly client = DynamoDBDocumentClient.from(new DynamoDBClient());

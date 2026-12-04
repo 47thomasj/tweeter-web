@@ -2,6 +2,8 @@
 import type { Dao } from "./Dao";
 import type { FeedItem } from "./FeedDao";
 
-export interface UpdateFeedQueueDao extends Dao<FeedItem, []> {
+export type FeedItemBatch = readonly FeedItem[];
+
+export interface UpdateFeedQueueDao extends Dao<FeedItemBatch, []> {
   putBatchItems(items: readonly FeedItem[]): Promise<void>;
 }

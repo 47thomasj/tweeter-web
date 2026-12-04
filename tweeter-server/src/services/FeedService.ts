@@ -65,9 +65,15 @@ export class FeedService implements Service {
     ];
   }
 
-  public async updateFeed(item: FeedItem): Promise<void> {
-    this.validateFeedItem(item);
-    await this.feedDao.putItem(item);
+  public async updateFeeds(items: readonly FeedItem[]): Promise<void> {
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new ClientError("Bad Request");
+    }
+
+    for (const item of items) {
+      this.validateFeedItem(item);
+    }
+    await this.feedDao.putBatchFeedItems(items);
   }
 
   private validateFeedItem(item: FeedItem): void {

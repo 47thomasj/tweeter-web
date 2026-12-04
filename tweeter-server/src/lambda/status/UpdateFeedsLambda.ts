@@ -12,8 +12,11 @@ export function handler(event: SQSEvent): Promise<UpdateFeedsResponse> {
     FeedService,
     async (feedService) => {
       for (const record of event.Records) {
-        const item = JSON.parse(record.body) as FeedItem;
-        await feedService.updateFeed(item);
+        const parsedBody = JSON.parse(record.body) as
+          | FeedItem
+          | FeedItem[];
+        const items = Array.isArray(parsedBody) ? parsedBody : [parsedBody];
+        await feedService.updateFeeds(items);
       }
 
       return { batchItemFailures: [] };

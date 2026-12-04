@@ -1,0 +1,51 @@
+# Partially written by AI.
+
+llmas_type: backend
+input_path: POST /user
+description: |
+  Validate input.token against the sessions table. Reject a missing or expired
+  session, deleting an expired record; otherwise extend its expiration by 30
+  minutes. Validate input.alias as a non-empty string and read the users table
+  by that exact alias. Return the complete public user record when found, or
+  null when no user has that alias. Reject malformed input before querying and
+  surface a database or stored-record decoding failure instead of treating it
+  as a missing user.
+input:
+  token: runtime-session-token
+  alias: "@example"
+output_schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  additionalProperties: false
+  required:
+    - success
+    - message
+    - user
+  properties:
+    success:
+      const: true
+    message:
+      type: "null"
+    user:
+      oneOf:
+        - type: "null"
+        - type: object
+          additionalProperties: false
+          required:
+            - firstName
+            - lastName
+            - alias
+            - imageUrl
+          properties:
+            firstName:
+              type: string
+              minLength: 1
+            lastName:
+              type: string
+              minLength: 1
+            alias:
+              type: string
+              minLength: 1
+            imageUrl:
+              type: string
+              minLength: 1

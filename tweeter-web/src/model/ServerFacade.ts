@@ -1,78 +1,60 @@
 // Partially written by AI.
 
 import {
-  AuthResponse,
   AuthToken,
-  FollowActionResponse,
+  AuthTokenDto,
   FollowRequest,
   GetFollowCountRequest,
-  GetFolloweeCountResponse,
-  GetFollowerCountResponse,
   GetIsFollowerStatusRequest,
-  GetIsFollowerStatusResponse,
   GetUserRequest,
-  GetUserResponse,
   LoginRequest,
   LogoutRequest,
   PagedStatusItemRequest,
   PagedUserItemRequest,
+  PostSegment,
+  PostSegmentDto,
   PostStatusRequest,
   RegisterRequest,
   Status,
   StatusDto,
-  TweeterRequest,
-  TweeterResponse,
+  Type,
   UnfollowRequest,
   User,
   UserDto,
 } from "tweeter-shared";
-import { ClientCommunicator } from "./ClientCommunicator";
+import { isPlainObject } from "../llmas/is_plain_object";
+import { llmasServer } from "../llmas/server_fascade";
+import { llmasSchemas } from "../llmas/vite_environment";
 
-interface PagedItemResponse<Dto> extends TweeterResponse {
-  readonly items: Dto[] | null;
-  readonly hasMore: boolean;
-}
+type SuccessfulResponse = Record<string, unknown> & {
+  readonly success: true;
+  readonly message: null;
+};
 
 export class ServerFacade {
-  private readonly SERVER_URL =
-    "https://3hayumc9i0.execute-api.us-east-2.amazonaws.com/dev";
-
-  private clientCommunicator = new ClientCommunicator(this.SERVER_URL);
-
-  private async makeServerRequest<
-    Request extends TweeterRequest,
-    Response extends TweeterResponse,
-  >(request: Request, requestPath: string): Promise<Response> {
-    const response = await this.clientCommunicator.doPost<Request, Response>(
-      request,
-      requestPath,
-    );
-
-    if (!response.success) {
-      console.error(response);
-      throw new Error(response.message ?? undefined);
-    }
-
-    return response;
-  }
-
   private async makePaginatedServerRequest<
-    Request extends TweeterRequest,
+    Request,
     Dto,
     Item,
   >(
     request: Request,
-    requestPath: string,
+    schema: URL,
+    isDto: (value: unknown) => value is Dto,
     deserialize: (dto: Dto) => Item,
     itemDescriptor: string,
   ): Promise<[Item[], boolean]> {
-    const response = await this.makeServerRequest<
-      Request,
-      PagedItemResponse<Dto>
-    >(request, requestPath);
+    const result = await llmasServer.generate(schema, request);
+    const response = requireSuccessfulResponse(result, `${itemDescriptor} page`);
 
     if (response.items === null) {
       throw new Error(`No ${itemDescriptor} found`);
+    }
+    if (
+      !Array.isArray(response.items) ||
+      !response.items.every(isDto) ||
+      typeof response.hasMore !== "boolean"
+    ) {
+      throw new Error(`LLMAS returned an invalid ${itemDescriptor} page.`);
     }
 
     return [response.items.map(deserialize), response.hasMore];
@@ -80,37 +62,53 @@ export class ServerFacade {
 
   private async makeAuthServerRequest<Request extends LoginRequest>(
     request: Request,
-    requestPath: string,
+    schema: URL,
     actionDescriptor: string,
   ): Promise<[User, AuthToken]> {
-    const response = await this.makeServerRequest<Request, AuthResponse>(
-      request,
-      requestPath,
+    const result = await llmasServer.generate(schema, request);
+    const response = requireSuccessfulResponse(
+      result,
+      `${actionDescriptor} response`,
     );
-    const user = User.fromDto(response.user);
-    const authToken = AuthToken.fromDto(response.authToken);
 
-    if (user === null || authToken === null) {
+    if (!isUserDto(response.user) || !isAuthTokenDto(response.authToken)) {
       throw new Error(`Invalid ${actionDescriptor}`);
     }
 
-    return [user, authToken];
+    return [
+      deserializeUser(response.user),
+      new AuthToken(response.authToken.token, response.authToken.timestamp),
+    ];
+  }
+
+  private async makeVoidServerRequest(
+    request: unknown,
+    schema: URL,
+    responseDescriptor: string,
+  ): Promise<void> {
+    const result = await llmasServer.generate(schema, request);
+    requireSuccessfulResponse(result, responseDescriptor);
   }
 
   public async login(request: LoginRequest): Promise<[User, AuthToken]> {
-    return this.makeAuthServerRequest(request, "/login", "login");
+    return this.makeAuthServerRequest(request, llmasSchemas.login, "login");
   }
 
   public async register(
     request: RegisterRequest,
   ): Promise<[User, AuthToken]> {
-    return this.makeAuthServerRequest(request, "/register", "registration");
+    return this.makeAuthServerRequest(
+      request,
+      llmasSchemas.register,
+      "registration",
+    );
   }
 
   public async logout(request: LogoutRequest): Promise<void> {
-    await this.makeServerRequest<LogoutRequest, TweeterResponse>(
+    await this.makeVoidServerRequest(
       request,
-      "/logout",
+      llmasSchemas.logout,
+      "logout response",
     );
   }
 
@@ -119,8 +117,9 @@ export class ServerFacade {
   ): Promise<[User[], boolean]> {
     return this.makePaginatedServerRequest(
       request,
-      "/followees",
-      (dto: UserDto) => User.fromDto(dto) as User,
+      llmasSchemas.followees,
+      isUserDto,
+      deserializeUser,
       "followees",
     );
   }
@@ -130,8 +129,9 @@ export class ServerFacade {
   ): Promise<[User[], boolean]> {
     return this.makePaginatedServerRequest(
       request,
-      "/followers",
-      (dto: UserDto) => User.fromDto(dto) as User,
+      llmasSchemas.followers,
+      isUserDto,
+      deserializeUser,
       "followers",
     );
   }
@@ -141,8 +141,9 @@ export class ServerFacade {
   ): Promise<[Status[], boolean]> {
     return this.makePaginatedServerRequest(
       request,
-      "/feed-items",
-      (dto: StatusDto) => Status.fromDto(dto) as Status,
+      llmasSchemas.feedItems,
+      isStatusDto,
+      deserializeStatus,
       "feed items",
     );
   }
@@ -152,8 +153,9 @@ export class ServerFacade {
   ): Promise<[Status[], boolean]> {
     return this.makePaginatedServerRequest(
       request,
-      "/story-items",
-      (dto: StatusDto) => Status.fromDto(dto) as Status,
+      llmasSchemas.storyItems,
+      isStatusDto,
+      deserializeStatus,
       "story items",
     );
   }
@@ -161,67 +163,231 @@ export class ServerFacade {
   public async postStatus(
     request: PostStatusRequest,
   ): Promise<void> {
-    await this.makeServerRequest<PostStatusRequest, TweeterResponse>(
+    await this.makeVoidServerRequest(
       request,
-      "/post-status",
+      llmasSchemas.postStatus,
+      "post status response",
     );
   }
 
   public async getUser(request: GetUserRequest): Promise<User | null> {
-    const response = await this.makeServerRequest<GetUserRequest, GetUserResponse>(
-      request,
-      "/user",
-    );
-    return User.fromDto(response.user);
+    const result = await llmasServer.generate(llmasSchemas.getUser, request);
+    const response = requireSuccessfulResponse(result, "user response");
+
+    if (response.user === null) {
+      return null;
+    }
+    if (!isUserDto(response.user)) {
+      throw new Error("LLMAS returned an invalid user response.");
+    }
+    return deserializeUser(response.user);
   }
 
   public async getIsFollowerStatus(
     request: GetIsFollowerStatusRequest,
   ): Promise<boolean> {
-    const response = await this.makeServerRequest<
-      GetIsFollowerStatusRequest,
-      GetIsFollowerStatusResponse
-    >(request, "/is-follower-status");
+    const result = await llmasServer.generate(
+      llmasSchemas.getIsFollowerStatus,
+      request,
+    );
+    const response = requireSuccessfulResponse(
+      result,
+      "follower status response",
+    );
+    if (typeof response.isFollower !== "boolean") {
+      throw new Error("LLMAS returned an invalid follower status response.");
+    }
     return response.isFollower;
   }
 
   public async getFolloweeCount(
     request: GetFollowCountRequest,
   ): Promise<number> {
-    const response = await this.makeServerRequest<
-      GetFollowCountRequest,
-      GetFolloweeCountResponse
-    >(request, "/followee-count");
-    return response.followeeCount;
+    const result = await llmasServer.generate(
+      llmasSchemas.getFolloweeCount,
+      request,
+    );
+    const response = requireSuccessfulResponse(
+      result,
+      "followee count response",
+    );
+    return requireCount(response.followeeCount, "followee");
   }
 
   public async getFollowerCount(
     request: GetFollowCountRequest,
   ): Promise<number> {
-    const response = await this.makeServerRequest<
-      GetFollowCountRequest,
-      GetFollowerCountResponse
-    >(request, "/follower-count");
-    return response.followerCount;
+    const result = await llmasServer.generate(
+      llmasSchemas.getFollowerCount,
+      request,
+    );
+    const response = requireSuccessfulResponse(
+      result,
+      "follower count response",
+    );
+    return requireCount(response.followerCount, "follower");
   }
 
   public async follow(
     request: FollowRequest,
   ): Promise<[followerCount: number, followeeCount: number]> {
-    const response = await this.makeServerRequest<
-      FollowRequest,
-      FollowActionResponse
-    >(request, "/follow");
-    return [response.followerCount, response.followeeCount];
+    return this.makeFollowActionRequest(request, llmasSchemas.follow, "follow");
   }
 
   public async unfollow(
     request: UnfollowRequest,
   ): Promise<[followerCount: number, followeeCount: number]> {
-    const response = await this.makeServerRequest<
-      UnfollowRequest,
-      FollowActionResponse
-    >(request, "/unfollow");
-    return [response.followerCount, response.followeeCount];
+    return this.makeFollowActionRequest(
+      request,
+      llmasSchemas.unfollow,
+      "unfollow",
+    );
   }
+
+  private async makeFollowActionRequest(
+    request: FollowRequest | UnfollowRequest,
+    schema: URL,
+    actionDescriptor: string,
+  ): Promise<[followerCount: number, followeeCount: number]> {
+    const result = await llmasServer.generate(schema, request);
+    const response = requireSuccessfulResponse(
+      result,
+      `${actionDescriptor} response`,
+    );
+    return [
+      requireCount(response.followerCount, "follower"),
+      requireCount(response.followeeCount, "followee"),
+    ];
+  }
+}
+
+function requireSuccessfulResponse(
+  result: unknown,
+  responseDescriptor: string,
+): SuccessfulResponse {
+  if (!isPlainObject(result)) {
+    throw new Error(`LLMAS returned an invalid ${responseDescriptor}.`);
+  }
+  if (result.success !== true) {
+    if (typeof result.message === "string" && result.message.length > 0) {
+      throw new Error(result.message);
+    }
+    throw new Error(`LLMAS returned an invalid ${responseDescriptor}.`);
+  }
+  if (result.message !== null) {
+    throw new Error(`LLMAS returned an invalid ${responseDescriptor}.`);
+  }
+  if (!isSuccessfulResponse(result)) {
+    throw new Error(`LLMAS returned an invalid ${responseDescriptor}.`);
+  }
+  return result;
+}
+
+function isSuccessfulResponse(
+  value: Record<string, unknown>,
+): value is SuccessfulResponse {
+  return value.success === true && value.message === null;
+}
+
+function isUserDto(value: unknown): value is UserDto {
+  return (
+    isPlainObject(value) &&
+    isNonEmptyString(value.firstName) &&
+    isNonEmptyString(value.lastName) &&
+    isNonEmptyString(value.alias) &&
+    isNonEmptyString(value.imageUrl)
+  );
+}
+
+function isAuthTokenDto(value: unknown): value is AuthTokenDto {
+  return (
+    isPlainObject(value) &&
+    isNonEmptyString(value.token) &&
+    isPositiveInteger(value.timestamp)
+  );
+}
+
+function isStatusDto(value: unknown): value is StatusDto {
+  if (!isPlainObject(value)) {
+    return false;
+  }
+
+  const { post, segments, timestamp, user } = value;
+  return (
+    isNonEmptyString(post) &&
+    post.trim().length > 0 &&
+    isUserDto(user) &&
+    isPositiveInteger(timestamp) &&
+    Array.isArray(segments) &&
+    segments.length > 0 &&
+    segments.every((segment) => isPostSegmentDto(segment, post.length))
+  );
+}
+
+function isPostSegmentDto(
+  value: unknown,
+  postLength: number,
+): value is PostSegmentDto {
+  if (!isPlainObject(value)) {
+    return false;
+  }
+
+  const { endPosition, startPosition, text, type } = value;
+  return (
+    isNonEmptyString(text) &&
+    isNonNegativeInteger(startPosition) &&
+    isNonNegativeInteger(endPosition) &&
+    endPosition >= startPosition &&
+    endPosition <= postLength &&
+    isSegmentType(type)
+  );
+}
+
+function isSegmentType(value: unknown): value is Type {
+  return (
+    value === Type.text ||
+    value === Type.alias ||
+    value === Type.url ||
+    value === Type.newline
+  );
+}
+
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
+function isNonNegativeInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+function deserializeUser(dto: UserDto): User {
+  return new User(dto.firstName, dto.lastName, dto.alias, dto.imageUrl);
+}
+
+function deserializeStatus(dto: StatusDto): Status {
+  return new Status(
+    dto.post,
+    deserializeUser(dto.user),
+    dto.timestamp,
+    dto.segments.map(
+      (segment) =>
+        new PostSegment(
+          segment.text,
+          segment.startPosition,
+          segment.endPosition,
+          segment.type,
+        ),
+    ),
+  );
+}
+
+function requireCount(value: unknown, countDescriptor: string): number {
+  if (!isNonNegativeInteger(value)) {
+    throw new Error(`LLMAS returned an invalid ${countDescriptor} count.`);
+  }
+  return value;
 }

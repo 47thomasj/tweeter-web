@@ -1,0 +1,36 @@
+# Partially written by AI.
+
+llmas_type: backend
+input_path: POST /follower-count
+description: |
+  Validate input.token against the sessions table. Reject a missing or expired
+  session, deleting an expired record; otherwise extend its expiration by 30
+  minutes. Validate input.user as a complete public user object with non-empty
+  first name, last name, alias, and image URL fields. Count every relationship
+  in the reverse follows index whose followee key equals input.user.alias,
+  across all result pages, and return that exact non-negative count. Reject
+  malformed input before reading relationships and surface a database failure
+  if the count cannot be completed.
+input:
+  token: runtime-session-token
+  user:
+    firstName: Example
+    lastName: User
+    alias: "@example"
+    imageUrl: https://example.com/profile.png
+output_schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  additionalProperties: false
+  required:
+    - success
+    - message
+    - followerCount
+  properties:
+    success:
+      const: true
+    message:
+      type: "null"
+    followerCount:
+      type: integer
+      minimum: 0

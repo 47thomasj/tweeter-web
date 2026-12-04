@@ -1,0 +1,48 @@
+# Partially written by AI.
+
+llmas_type: backend
+input_path: POST /post-status
+description: |
+  Validate input.token against the sessions table. Reject a missing or expired
+  session, deleting an expired record; otherwise extend its expiration by 30
+  minutes and use the session's user alias as the authenticated author.
+  Validate input.status as a nonblank post with a complete user, a positive
+  integral timestamp, and at least one segment. Require every segment to have
+  non-empty text, integral positions within the post, an end position no earlier
+  than its start, and one of Text, Alias, URL, or Newline as its type. Require
+  the submitted author alias to equal the authenticated alias. Read the
+  canonical user and reject the operation if the submitted first name, last
+  name, alias, or image URL differs. Reject an existing status with the same
+  author-and-timestamp key. Persist the canonical status in the statuses table,
+  then publish it for asynchronous follower fan-out. The fan-out reads every
+  follower page and creates one feed reference per follower without losing
+  same-timestamp posts from different authors. Return success after the status
+  is persisted and the fan-out work is accepted. Surface persistence and queue
+  failures at the operation where they occur.
+input:
+  token: runtime-session-token
+  status:
+    post: Example status
+    user:
+      firstName: Example
+      lastName: User
+      alias: "@example"
+      imageUrl: https://example.com/profile.png
+    timestamp: 1700000000000
+    segments:
+      - text: Example status
+        startPosition: 0
+        endPosition: 14
+        type: Text
+output_schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  additionalProperties: false
+  required:
+    - success
+    - message
+  properties:
+    success:
+      const: true
+    message:
+      type: "null"

@@ -24,7 +24,8 @@
     "tweeter-shared": "file:../tweeter-shared",
     "typescript": "^4.9.5",
     "vite-plugin-commonjs": "^0.8.2",
-    "web-vitals": "^2.1.4"
+    "web-vitals": "^2.1.4",
+    "yaml": "^2.9.1"
   },
   "scripts": {
     "start": "vite",
@@ -53,13 +54,8 @@
     ]
   },
   "devDependencies": {
-    "@aws-sdk/client-dynamodb": "^3.1173.0",
-    "@aws-sdk/client-s3": "^3.1173.0",
-    "@aws-sdk/client-sts": "^3.1173.0",
-    "@aws-sdk/lib-dynamodb": "^3.1173.0",
     "@types/node": "^20.11.24",
     "@vitejs/plugin-react": "^4.2.1",
-    "bcryptjs": "^3.0.3",
     "vite": "^4.5.2",
     "vite-plugin-svgr": "^3.3.0",
     "vite-tsconfig-paths": "^4.3.1"
@@ -67,8 +63,15 @@
   "jest": {
     "verbose": true,
     "testEnvironment": "jsdom",
+    "testEnvironmentOptions": {
+      "customExportConditions": [
+        "node",
+        "node-addons"
+      ]
+    },
     "moduleNameMapper": {
-      "\\.(css|less)$": "<rootDir>/test/__mocks__/styleMock.js"
+      "\\.(css|less)$": "<rootDir>/test/__mocks__/styleMock.js",
+      "^(?:\\.\\./llmas|\\.)/vite_environment$": "<rootDir>/test/__mocks__/vite_environment.ts"
     },
     "testMatch": [
       "<rootDir>/test/**/*.test.tsx",

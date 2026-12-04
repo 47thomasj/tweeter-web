@@ -1,0 +1,44 @@
+# Partially written by AI.
+
+llmas_type: backend
+input_path: POST /unfollow
+description: |
+  Validate input.token against the sessions table. Reject a missing or expired
+  session, deleting an expired record; otherwise extend its expiration by 30
+  minutes and use the session's user alias as the follower. Validate
+  input.userToUnfollow as a complete public user object with non-empty fields.
+  Reject unfollowing the authenticated user, reject an alias that has no users
+  table record, and reject the operation when the relationship from the
+  authenticated alias to input.userToUnfollow.alias does not exist. Delete that
+  one follows-table relationship. After the delete succeeds, count the selected
+  user's followers and followees from the follows table and reverse index and
+  return both non-negative counts. Do not report success for a missing
+  relationship, and surface database failures at the operation where they
+  occur.
+input:
+  token: runtime-session-token
+  userToUnfollow:
+    firstName: Selected
+    lastName: User
+    alias: "@selected"
+    imageUrl: https://example.com/selected.png
+output_schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  additionalProperties: false
+  required:
+    - success
+    - message
+    - followerCount
+    - followeeCount
+  properties:
+    success:
+      const: true
+    message:
+      type: "null"
+    followerCount:
+      type: integer
+      minimum: 0
+    followeeCount:
+      type: integer
+      minimum: 0

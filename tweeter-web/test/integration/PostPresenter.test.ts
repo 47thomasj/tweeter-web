@@ -1,94 +1,74 @@
 /** @jest-environment node */ // Partially written by AI.
 
-import {
-  instance,
-  mock,
-  verify,
-  when,
-} from "@typestrong/ts-mockito";
-import { Status, type UserDto } from "tweeter-shared";
-import { AuthService } from "../../src/model/service/AuthService";
-import { StatusService } from "../../src/model/service/StatusService";
+import { AuthToken, User } from "tweeter-shared";
+import { llmasServer } from "../../src/llmas/server_fascade";
 import {
   PostPresenter,
-  type PostView,
+  PostView,
 } from "../../src/presenter/PostPresenter";
-import { DynamoTestHarness } from "./DynamoTestHarness";
-import { INTEGRATION_PASSWORD } from "./ServerFacade.test-utils";
 
-jest.setTimeout(60_000);
+describe("PostPresenter LLMAS integration", () => {
+  const user = new User(
+    "Ada",
+    "Lovelace",
+    "@ada",
+    "https://example.com/ada.png",
+  );
+  const authToken = new AuthToken("session-token", 1_700_000_000_000);
+  const generateMock = jest.spyOn(llmasServer, "generate");
 
-describe("PostPresenter.submitPost", () => {
-  let harness: DynamoTestHarness;
-  let persistedUser: UserDto;
-
-  beforeAll(async () => {
-    harness = await DynamoTestHarness.create("post-presenter");
-    persistedUser = harness.makeUser("poster");
-    await harness.seedUser(persistedUser);
-    await harness.seedCredentials(
-      persistedUser.alias,
-      INTEGRATION_PASSWORD,
-    );
+  beforeEach(() => {
+    generateMock.mockReset();
   });
 
-  afterAll(async () => {
-    if (harness) {
-      await harness.cleanup();
-    }
+  afterAll(() => {
+    generateMock.mockRestore();
   });
 
-  it("appends a posted status to the logged-in user's story", async () => {
-    const authService = new AuthService();
-    const [loggedInUser, authToken] = await authService.login(
-      persistedUser.alias,
-      INTEGRATION_PASSWORD,
-    );
-    harness.trackSession(authToken.token, loggedInUser.alias);
+  it("submits the presenter-created status through the post schema", async () => {
+    const timestamp = 1_700_000_000_001;
+    const dateSpy = jest.spyOn(Date, "now").mockReturnValue(timestamp);
+    const view: PostView = {
+      setIsLoading: jest.fn(),
+      setPost: jest.fn(),
+      displayErrorMessage: jest.fn(),
+      displayInfoMessage: jest
+        .fn()
+        .mockReturnValueOnce("posting-message")
+        .mockReturnValue("posted-message"),
+      deleteMessage: jest.fn(),
+    };
+    generateMock.mockResolvedValueOnce({
+      success: true,
+      message: null,
+    });
 
-    const mockPostView = mock<PostView>();
-    when(
-      mockPostView.displayInfoMessage("Posting status...", 0),
-    ).thenReturn("posting-status-message");
-    const postPresenter = new PostPresenter(
-      instance(mockPostView),
-      authToken,
-    );
-
-    const timestamp = Date.now();
-    const post = `Post presenter integration status ${timestamp}`;
-    harness.trackApiStatus(loggedInUser.alias, timestamp);
-
-    const dateNowSpy = jest
-      .spyOn(Date, "now")
-      .mockReturnValue(timestamp);
     try {
-      await postPresenter.submitPost(post, loggedInUser);
+      await new PostPresenter(view, authToken).submitPost(
+        "Hello from the presenter",
+        user,
+      );
     } finally {
-      dateNowSpy.mockRestore();
+      dateSpy.mockRestore();
     }
 
-    verify(
-      mockPostView.displayInfoMessage(
-        "Status posted!",
-        2000,
-      ),
-    ).once();
-
-    const statusService = new StatusService();
-    const [storyItems] = await statusService.loadMoreStoryItems(
-      authToken,
-      loggedInUser.alias,
-      10,
-      null,
+    expect(generateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pathname: expect.stringContaining("post_status.yaml"),
+      }),
+      {
+        token: authToken.token,
+        status: expect.objectContaining({
+          post: "Hello from the presenter",
+          user: user.dto,
+          timestamp,
+        }),
+      },
     );
-    const appendedStatus = storyItems.find(
-      (status) => status.timestamp === timestamp,
-    );
-
-    expect(appendedStatus).toBeDefined();
-    expect(appendedStatus!.dto).toEqual(
-      new Status(post, loggedInUser, timestamp).dto,
+    expect(view.setPost).toHaveBeenCalledWith("");
+    expect(view.displayInfoMessage).toHaveBeenCalledWith(
+      "Status posted!",
+      2000,
     );
   });
 });

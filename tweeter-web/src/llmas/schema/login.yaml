@@ -1,0 +1,66 @@
+# Partially written by AI.
+
+llmas_type: backend
+input_path: POST /login
+description: |
+  Validate that input.alias and input.password are non-empty strings. Query the
+  credentials table and users table for the exact alias. If either record is
+  absent, reject the operation as an invalid alias. Compare the supplied
+  password with the stored bcrypt password hash and reject a mismatch as an
+  invalid password. On success, create a cryptographically random session token,
+  record its creation timestamp and 30-minute expiration, and persist the
+  session with the authenticated user's alias. Return the complete public user
+  record and the new token and timestamp. Reject malformed input before reading
+  data, and surface an internal failure if stored records cannot be decoded or
+  any required database operation fails.
+input:
+  alias: "@example"
+  password: example-password
+output_schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  additionalProperties: false
+  required:
+    - success
+    - message
+    - user
+    - authToken
+  properties:
+    success:
+      const: true
+    message:
+      type: "null"
+    user:
+      type: object
+      additionalProperties: false
+      required:
+        - firstName
+        - lastName
+        - alias
+        - imageUrl
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+        lastName:
+          type: string
+          minLength: 1
+        alias:
+          type: string
+          minLength: 1
+        imageUrl:
+          type: string
+          minLength: 1
+    authToken:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - timestamp
+      properties:
+        token:
+          type: string
+          minLength: 1
+        timestamp:
+          type: integer
+          minimum: 1

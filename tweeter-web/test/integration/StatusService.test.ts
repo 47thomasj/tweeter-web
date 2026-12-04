@@ -1,124 +1,66 @@
 /** @jest-environment node */ // Partially written by AI.
 
-import {
-  AuthToken,
-  Status,
-  StatusDto,
-  Type,
-  UserDto,
-} from "tweeter-shared";
+import { AuthToken, Status, Type, User } from "tweeter-shared";
+import { llmasServer } from "../../src/llmas/server_fascade";
 import { StatusService } from "../../src/model/service/StatusService";
-import { DynamoTestHarness } from "./DynamoTestHarness";
-import {
-  captureHttpResult,
-  expectServerError,
-} from "./ServerFacade.test-utils";
 
-describe("loadMoreStoryItems", () => {
-  const pageSize = 10;
-
-  let harness: DynamoTestHarness;
-  let statusService: StatusService;
-  let authToken: AuthToken;
-  let user: UserDto;
-  let expectedStatuses: StatusDto[];
-
-  beforeAll(async () => {
-    harness = await DynamoTestHarness.create("status-service");
-    user = harness.makeUser("story-user");
-    await harness.seedUser(user);
-    authToken = await harness.seedSession(
-      user.alias,
-      "story-session",
-    );
-
-    const firstTimestamp = Date.now() - 60_000;
-    expectedStatuses = Array.from({ length: pageSize + 1 }, (_, index) => {
-      const post = `Persisted story status ${index}`;
-      return {
-        post,
-        user,
-        timestamp: firstTimestamp + index,
-        segments: [
-          {
-            text: post,
-            startPosition: 0,
-            endPosition: post.length,
-            type: Type.text,
-          },
-        ],
-      };
-    }).sort((left, right) => right.timestamp - left.timestamp);
-
-    for (const status of expectedStatuses) {
-      await harness.seedStatus(status);
-    }
-  });
-
-  afterAll(async () => {
-    if (harness) {
-      await harness.cleanup();
-    }
-  });
+describe("StatusService LLMAS integration", () => {
+  const user = new User(
+    "Ada",
+    "Lovelace",
+    "@ada",
+    "https://example.com/ada.png",
+  );
+  const authToken = new AuthToken("session-token", 1_700_000_000_000);
+  const status = new Status(
+    "A persisted status",
+    user,
+    1_700_000_000_001,
+  );
+  const generateMock = jest.spyOn(llmasServer, "generate");
 
   beforeEach(() => {
-    statusService = new StatusService();
+    generateMock.mockReset();
   });
 
-  it("returns persisted story pages in newest-first order", async () => {
-    const persistedStatus = await harness.getStatus(
+  afterAll(() => {
+    generateMock.mockRestore();
+  });
+
+  it("passes the page cursor and returns converted story statuses", async () => {
+    generateMock.mockResolvedValueOnce({
+      success: true,
+      message: null,
+      items: [status.dto],
+      hasMore: false,
+    });
+
+    const [items, hasMore] = await new StatusService().loadMoreStoryItems(
+      authToken,
       user.alias,
-      expectedStatuses[0].timestamp,
+      10,
+      status,
     );
-    expect(persistedStatus).toEqual(
+
+    expect(items.map((item) => item.dto)).toEqual([status.dto]);
+    expect(hasMore).toBe(false);
+    expect(generateMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        user_alias: user.alias,
-        timestamp: expectedStatuses[0].timestamp,
-        post: expectedStatuses[0].post,
+        pathname: expect.stringContaining("get_story_items.yaml"),
       }),
-    );
-
-    const [firstPage, firstHasMore] =
-      await statusService.loadMoreStoryItems(
-        authToken,
-        user.alias,
-        pageSize,
-        null,
-      );
-
-    expect(firstPage.map((status) => status.dto)).toEqual(
-      expectedStatuses.slice(0, pageSize),
-    );
-    expect(firstHasMore).toBe(true);
-
-    const lastItem = firstPage[firstPage.length - 1] as Status;
-    const [secondPage, secondHasMore] =
-      await statusService.loadMoreStoryItems(
-        authToken,
-        user.alias,
-        pageSize,
-        lastItem,
-      );
-
-    expect(secondPage.map((status) => status.dto)).toEqual(
-      expectedStatuses.slice(pageSize),
-    );
-    expect(secondHasMore).toBe(false);
-  });
-
-  it("returns 500 when a persisted status is malformed", async () => {
-    const malformedAlias = harness.alias("malformed-story");
-    await harness.seedMalformedStatus(malformedAlias, Date.now());
-
-    expectServerError(
-      await captureHttpResult(() =>
-        statusService.loadMoreStoryItems(
-          authToken,
-          malformedAlias,
-          pageSize,
-          null,
-        ),
-      ),
+      {
+        token: authToken.token,
+        userAlias: user.alias,
+        pageSize: 10,
+        lastItem: {
+          ...status.dto,
+          segments: [
+            expect.objectContaining({
+              type: Type.text,
+            }),
+          ],
+        },
+      },
     );
   });
 });

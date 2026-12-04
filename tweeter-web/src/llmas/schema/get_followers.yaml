@@ -1,0 +1,60 @@
+# Partially written by AI.
+
+llmas_type: backend
+input_path: POST /followers
+description: |
+  Validate input.token against the sessions table. Reject a missing or expired
+  session, deleting an expired record; otherwise extend its expiration by 30
+  minutes. Validate input.userAlias as a non-empty string, input.pageSize as a
+  finite positive number, and input.lastItem as either null or a complete public
+  user object. Query the reverse follows index for relationships whose followee
+  is input.userAlias, ordered lexicographically by follower alias. Start after
+  input.lastItem.alias when a cursor is supplied and return at most
+  input.pageSize relationships. Batch-read the corresponding users while
+  preserving relationship order. Fail if a relationship references a missing
+  or malformed user. Return the public users and whether another relationship
+  exists after this page.
+input:
+  token: runtime-session-token
+  userAlias: "@example"
+  pageSize: 10
+  lastItem: null
+output_schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  additionalProperties: false
+  required:
+    - success
+    - message
+    - items
+    - hasMore
+  properties:
+    success:
+      const: true
+    message:
+      type: "null"
+    items:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - firstName
+          - lastName
+          - alias
+          - imageUrl
+        properties:
+          firstName:
+            type: string
+            minLength: 1
+          lastName:
+            type: string
+            minLength: 1
+          alias:
+            type: string
+            minLength: 1
+          imageUrl:
+            type: string
+            minLength: 1
+    hasMore:
+      type: boolean

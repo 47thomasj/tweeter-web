@@ -1,0 +1,44 @@
+# Partially written by AI.
+
+llmas_type: backend
+input_path: POST /follow
+description: |
+  Validate input.token against the sessions table. Reject a missing or expired
+  session, deleting an expired record; otherwise extend its expiration by 30
+  minutes and use the session's user alias as the follower. Validate
+  input.userToFollow as a complete public user object with non-empty fields.
+  Reject following the authenticated user, reject an alias that has no users
+  table record, and reject a follows-table relationship that already exists.
+  Persist exactly one relationship from the authenticated alias to
+  input.userToFollow.alias. After the write succeeds, count the selected user's
+  followers and followees from the follows table and reverse index and return
+  both non-negative counts. Do not create duplicate relationships or silently
+  accept any failed constraint, and surface database failures at the operation
+  where they occur.
+input:
+  token: runtime-session-token
+  userToFollow:
+    firstName: Selected
+    lastName: User
+    alias: "@selected"
+    imageUrl: https://example.com/selected.png
+output_schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  additionalProperties: false
+  required:
+    - success
+    - message
+    - followerCount
+    - followeeCount
+  properties:
+    success:
+      const: true
+    message:
+      type: "null"
+    followerCount:
+      type: integer
+      minimum: 0
+    followeeCount:
+      type: integer
+      minimum: 0

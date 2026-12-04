@@ -1,0 +1,74 @@
+# Partially written by AI.
+
+llmas_type: backend
+input_path: POST /register
+description: |
+  Validate that input.firstName, input.lastName, input.alias, input.password,
+  input.userImageBytes, and input.imageFileExtension are non-empty strings.
+  Decode input.userImageBytes as Base64 and reject empty or malformed image
+  data. Normalize the image extension by removing one leading period and
+  lowercasing it, and allow only gif, jpeg, jpg, png, or webp. Query both the
+  credentials and users tables for the exact alias and reject registration if
+  either record already exists. Hash the password with bcrypt using a work
+  factor of 10. Store the profile image under the alias and normalized
+  extension, persist the public user record with the resulting image URL, and
+  persist the credential hash. Create and persist a cryptographically random
+  session token with its creation timestamp and 30-minute expiration. Return
+  the new public user and token data. Reject malformed or duplicate input before
+  committing conflicting records, and surface storage or database failures when
+  the required operation cannot be completed.
+input:
+  firstName: Example
+  lastName: User
+  alias: "@example"
+  password: example-password
+  userImageBytes: iVBORw0KGgo=
+  imageFileExtension: png
+output_schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  additionalProperties: false
+  required:
+    - success
+    - message
+    - user
+    - authToken
+  properties:
+    success:
+      const: true
+    message:
+      type: "null"
+    user:
+      type: object
+      additionalProperties: false
+      required:
+        - firstName
+        - lastName
+        - alias
+        - imageUrl
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+        lastName:
+          type: string
+          minLength: 1
+        alias:
+          type: string
+          minLength: 1
+        imageUrl:
+          type: string
+          minLength: 1
+    authToken:
+      type: object
+      additionalProperties: false
+      required:
+        - token
+        - timestamp
+      properties:
+        token:
+          type: string
+          minLength: 1
+        timestamp:
+          type: integer
+          minimum: 1

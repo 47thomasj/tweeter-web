@@ -1,0 +1,40 @@
+# Partially written by AI.
+
+llmas_type: backend
+input_path: POST /is-follower-status
+description: |
+  Validate input.token against the sessions table. Reject a missing or expired
+  session, deleting an expired record; otherwise extend its expiration by 30
+  minutes. Validate input.user and input.selectedUser as complete public user
+  objects with non-empty first name, last name, alias, and image URL fields.
+  Query the follows table using input.user.alias as the follower key and
+  input.selectedUser.alias as the followee key. Return true exactly when that
+  relationship record exists and false when it does not. Surface database and
+  malformed stored-record failures rather than inventing a relationship state.
+input:
+  token: runtime-session-token
+  user:
+    firstName: Current
+    lastName: User
+    alias: "@current"
+    imageUrl: https://example.com/current.png
+  selectedUser:
+    firstName: Selected
+    lastName: User
+    alias: "@selected"
+    imageUrl: https://example.com/selected.png
+output_schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  additionalProperties: false
+  required:
+    - success
+    - message
+    - isFollower
+  properties:
+    success:
+      const: true
+    message:
+      type: "null"
+    isFollower:
+      type: boolean

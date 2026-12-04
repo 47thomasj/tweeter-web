@@ -1,0 +1,110 @@
+# Partially written by AI.
+
+llmas_type: backend
+input_path: POST /story-items
+description: |
+  Validate input.token against the sessions table. Reject a missing or expired
+  session, deleting an expired record; otherwise extend its expiration by 30
+  minutes. Validate input.userAlias as a non-empty string, input.pageSize as a
+  finite positive number, and input.lastItem as either null or a complete valid
+  status. Query the statuses table for statuses authored by input.userAlias in
+  descending timestamp order. When input.lastItem is present, continue strictly
+  after its timestamp. Return at most input.pageSize statuses and report whether
+  another persisted status remains. Reject blank posts, malformed users,
+  non-positive or non-integral timestamps, empty segment lists, invalid segment
+  types, and segment positions outside the post. Surface malformed stored
+  records and database failures rather than returning partial data.
+input:
+  token: runtime-session-token
+  userAlias: "@example"
+  pageSize: 10
+  lastItem: null
+output_schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  additionalProperties: false
+  required:
+    - success
+    - message
+    - items
+    - hasMore
+  properties:
+    success:
+      const: true
+    message:
+      type: "null"
+    items:
+      type: array
+      items:
+        $ref: "#/$defs/status"
+    hasMore:
+      type: boolean
+  $defs:
+    user:
+      type: object
+      additionalProperties: false
+      required:
+        - firstName
+        - lastName
+        - alias
+        - imageUrl
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+        lastName:
+          type: string
+          minLength: 1
+        alias:
+          type: string
+          minLength: 1
+        imageUrl:
+          type: string
+          minLength: 1
+    segment:
+      type: object
+      additionalProperties: false
+      required:
+        - text
+        - startPosition
+        - endPosition
+        - type
+      properties:
+        text:
+          type: string
+          minLength: 1
+        startPosition:
+          type: integer
+          minimum: 0
+        endPosition:
+          type: integer
+          minimum: 0
+        type:
+          type: string
+          enum:
+            - Text
+            - Alias
+            - URL
+            - Newline
+    status:
+      type: object
+      additionalProperties: false
+      required:
+        - post
+        - user
+        - timestamp
+        - segments
+      properties:
+        post:
+          type: string
+          minLength: 1
+        user:
+          $ref: "#/$defs/user"
+        timestamp:
+          type: integer
+          minimum: 1
+        segments:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/$defs/segment"

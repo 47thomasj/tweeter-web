@@ -1,0 +1,24 @@
+# Partially written by AI.
+
+llmas_type: backend
+input_path: POST /logout
+description: |
+  Validate that input.token is a non-empty string. Delete the session record
+  whose primary key is that token. Treat deletion of an already absent session
+  as a successful idempotent logout. Return a successful response only after
+  the delete operation completes, and surface a database failure if the session
+  record cannot be deleted.
+input:
+  token: runtime-session-token
+output_schema:
+  $schema: https://json-schema.org/draft/2020-12/schema
+  type: object
+  additionalProperties: false
+  required:
+    - success
+    - message
+  properties:
+    success:
+      const: true
+    message:
+      type: "null"

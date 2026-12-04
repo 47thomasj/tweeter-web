@@ -70,7 +70,7 @@ describe("PostPresenter.submitPost", () => {
 
     verify(
       mockPostView.displayInfoMessage(
-        "Status Posted!",
+        "Status posted!",
         2000,
       ),
     ).once();
